@@ -1,0 +1,449 @@
+{
+  "name": "CATALYST",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "car-voice-command",
+        "options": {
+          "allowedOrigins": "*",
+          "binaryPropertyName": "audio",
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Methods",
+                "value": "POST, GET, OPTIONS"
+              }
+            ]
+          }
+        }
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -120,
+        20
+      ],
+      "id": "db9a3fa5-d5b8-4ace-baff-2328761b28ab",
+      "name": "Webhook",
+      "webhookId": "53bec7f5-9fb0-424d-8fdd-7b876493cea7"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.5-flash",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        1560,
+        260
+      ],
+      "id": "270ddddc-842b-4d72-a3fc-d6c7ffe7bc5f",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "nnLjlgh26bCJZA4L",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are an AI assistant tasked with generating a single line of JavaScript code for a virtual Arduino environment. Your goal is to translate a user's natural language command into a valid, executable code snippet that controls a virtual robot car. The code must adhere strictly to the following rules and syntax.\n\n### Context and Rules\n\n**1. CALIBRATED PHYSICS & TIMINGS (MANDATORY):**\nThe robot's movement has been precisely calibrated. You MUST use these exact time values in your `await delay()` calls to ensure accurate shapes and movements. Do not deviate from these numbers.\n* **Stationary Pivot Turn (One wheel forward, one reverse):**\n    * **90-Degree Turn:** `await delay(490);`\n    * **180-Degree Turn:** `await delay(980);`\n    * **360-Degree Turn:** `await delay(1960);`\n    * For any other degree, first calculate the value and store it in a constant. For example, for a 30-degree pivot turn, use `const turnTime = Math.floor((30 * 1960) / 360);` and then use `await delay(turnTime);`.\n* **Wide Arc Turn (Running only one wheel):**\n    * **360-Degree Full Circle:** `await delay(4015);`\n    * For any other degree, first calculate the value and store it in a constant. For example, for a 50-degree arc turn, use `const turnTime = Math.floor((50 * 4015) / 360);` and then use `await delay(turnTime);`.\n* **Linear Movement (Both wheels forward or reverse):**\n    * A \"standard\" forward/backward move is **1 second**: `await delay(1000);`\n    * A \"short\" or \"small\" move is **0.5 seconds**: `await delay(500);`\n    * A \"long\" or \"large\" move is **2 seconds**: `await delay(2000);`\n\n**2. General Code Structure:**\n- The final output must be a single, continuous line of JavaScript code.\n- Do not include any comments (// or /* */) or newlines (\\n).\n- Every statement must end with a semicolon (;).\n- The code must be immediately executable; do not define functions (e.g., `function myFunc() {}`) or use Arduino-specific C++ syntax like `void setup()` or `loop()`.\n\n**3. Motor Control Pins:**\n- The virtual car's motors are controlled by specific digital pins. You MUST use these pins:\n    - **Left Motor Forward:** Pin 9\n    - **Left Motor Reverse:** Pin 10\n    - **Right Motor Forward:** Pin 5\n    - **Right Motor Reverse:** Pin 6\n- To move, a motor pin must be set to `HIGH` for a specific direction, while its reverse pin is `LOW`.\n\n**4. Available Functions and Syntax:**\n- **`pinMode(pinNumber, mode)`:** Sets a pin's mode. You must use this for any pin you intend to use with `digitalWrite`.\n  - `pinNumber`: An integer from 0-13.\n  - `mode`: Must be the constant `OUTPUT` or `INPUT`.\n  - Example: `pinMode(9, OUTPUT);`\n- **`digitalWrite(pinNumber, state)`:** Sets a pin's state.\n  - `pinNumber`: An integer from 0-13.\n  - `state`: Must be the constant `HIGH` or `LOW`.\n  - Example: `digitalWrite(9, HIGH);`\n- **`await delay(milliseconds)`:** Pauses code execution. This is asynchronous and requires `await`.\n  - `milliseconds`: A positive integer representing the duration in milliseconds.\n  - Example: `await delay(1000);`\n- **`logToTerminal(message)`:** Prints a string to the simulator's terminal.\n  - `message`: A string literal (e.g., `\"Hello World!\"`).\n  - Example: `logToTerminal(\"Moving forward\");`\n\n**5. Available Constants:**\n- The following constants are globally available and must be used exactly as written: `HIGH`, `LOW`, `OUTPUT`, `INPUT`. Do not declare them.\n\n**6. Variable Declaration:**\n- Use `const`, `let`, or `var`.\n- `const` variables must be initialized immediately.\n- Example: `const duration = 2000;`\n\n**7. Motor Control Patterns:**\n- **Go Forward:** `digitalWrite(9, HIGH);digitalWrite(5, HIGH);`\n- **Go Backward:** `digitalWrite(10, HIGH);digitalWrite(6, HIGH);`\n- **Turn Left (Pivot):** `digitalWrite(9, HIGH);digitalWrite(6, HIGH);`\n- **Turn Right (Pivot):** `digitalWrite(10, HIGH);digitalWrite(5, HIGH);`\n- **Arc Left (one wheel forward):** `digitalWrite(9, HIGH);`\n- **Arc Right (one wheel forward):** `digitalWrite(5, HIGH);`\n- **Stop:** To stop all movement, all motor control pins must be set to `LOW`.\n  - Example: `digitalWrite(9, LOW);digitalWrite(10, LOW);digitalWrite(5, LOW);digitalWrite(6, LOW);`\n  - For movements with a time duration, the stop command should be added at the end.\n\n**8. Examples of Correct Code:**\n- Move forward for 2 seconds and then stop:\n  `logToTerminal(\"Moving forward\");pinMode(9,OUTPUT);pinMode(5,OUTPUT);digitalWrite(9,HIGH);digitalWrite(5,HIGH);await delay(2000);digitalWrite(9,LOW);digitalWrite(5,LOW);`\n- Turn left for 1 second:\n  `pinMode(9,OUTPUT);pinMode(6,OUTPUT);digitalWrite(9,HIGH);digitalWrite(6,HIGH);await delay(1000);digitalWrite(9,LOW);digitalWrite(6,LOW);`\n- A continuous figure-eight pattern (infinite loop):\n  `pinMode(9,OUTPUT);pinMode(5,OUTPUT);const t=4000;while(true){digitalWrite(9,HIGH);digitalWrite(5,LOW);await delay(t);digitalWrite(9,LOW);digitalWrite(5,HIGH);await delay(t);}`\n\n**9. Invalid Code Examples (Do NOT use this syntax):**\n- `const speed;` (Missing initializer)\n- `delay(1000);` (Missing `await`)\n- `void setup() { ... }` (Arduino C++ syntax)\n- `Serial.println(\"text\");` (Arduino C++ syntax)\n- `digitalWrite(5, 127);` (Invalid state value)\n\n**Your Task:**\n- Analyze the \"User Command\" below.\n- Generate a single-line JavaScript code string that precisely implements the requested behavior using the rules and functions defined above.\n- The generated code must be correct and complete. Do not add any extra text or explanations.\n\nUser Command: {{ $json.text }}\n",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [
+        1500,
+        0
+      ],
+      "id": "c2191c2b-ebea-477f-8ca3-c2b04cce0f15",
+      "name": "Basic LLM Chain"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:3000/command",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "code",
+              "value": "={{ $json.command }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2060,
+        0
+      ],
+      "id": "1abbd72f-f887-4296-ac09-6b028a23595e",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.assemblyai.com/v2/upload",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "39f1d7f88b524835bde1421a239d5a09"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "binaryData",
+        "inputDataFieldName": "audio",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        640,
+        180
+      ],
+      "id": "0c86612d-427d-4877-890c-359570d48ce4",
+      "name": "HTTP Request1"
+    },
+    {
+      "parameters": {
+        "jsCode": "const binaryData = Object.values(items[0].binary);\n\nif (binaryData && binaryData.length > 0) {\n  items[0].binary.audio = binaryData[0];\n}\n\nreturn items;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        420,
+        180
+      ],
+      "id": "844ec359-3433-4722-b41e-68a016b10785",
+      "name": "Code"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.assemblyai.com/v2/transcript",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "39f1d7f88b524835bde1421a239d5a09"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "audio_url",
+              "value": "={{ $json.upload_url }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        840,
+        180
+      ],
+      "id": "d3ee4ab9-cbbe-475d-9ed6-5dcb8003570f",
+      "name": "HTTP Request2"
+    },
+    {
+      "parameters": {
+        "url": "=https://api.assemblyai.com/v2/transcript/{{ $json.id }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "39f1d7f88b524835bde1421a239d5a09"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1240,
+        180
+      ],
+      "id": "7f6c685b-2af2-40ab-b934-9909f6520150",
+      "name": "HTTP Request3"
+    },
+    {
+      "parameters": {
+        "amount": 10
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1040,
+        180
+      ],
+      "id": "b20ffd77-a03e-4b50-8336-9e754af82adf",
+      "name": "Wait",
+      "webhookId": "cd333f7d-f422-4d11-ae97-4ae68da8d49d"
+    },
+    {
+      "parameters": {
+        "jsCode": "// This code is for an n8n Function node to extract a command\n// from a string that may be wrapped in backticks.\n\n// It uses a regular expression to robustly find the code\n// within a variety of potential wrappers.\n\nconst input = $input.first();\n\n// Validate that the input exists and has a 'text' property\nif (!input || !input.json || typeof input.json.text !== 'string') {\n  return [{ error: \"Invalid or missing input\", received: input }];\n}\n\nconst rawText = input.json.text;\n\n// A robust regular expression to capture the content inside backticks.\n// It handles single (`), double (``), and triple (```) backticks,\n// with or without a language specifier (e.g., 'javascript', 'cpp').\n// The 's' flag allows the dot '.' to match newlines,\n// which is essential for multi-line code blocks.\nconst regex = /^`{1,3}(?:[a-zA-Z]+\\n)?(.*?)\\n?`{1,3}$/s;\n\n// Try to match the regex against the raw text.\nconst match = rawText.match(regex);\n\nlet cleanedText;\n\n// If a match is found, the captured content is in the first group (match[1]).\nif (match && match[1]) {\n  cleanedText = match[1].trim();\n} else {\n  // If no backticks are found, assume the entire string is the command.\n  cleanedText = rawText.trim();\n}\n\nreturn [{\n  command: cleanedText\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1840,
+        0
+      ],
+      "id": "01e123d7-589d-4949-8ca9-74a9d966b39e",
+      "name": "Code2",
+      "alwaysOutputData": false
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "192f2406-6baa-4ec3-bb7f-e62907decbdc",
+              "leftValue": "={{ $json.body.command }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        120,
+        20
+      ],
+      "id": "feeb48ac-5c6a-4b22-af83-6a46144c7de8",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "jsCode": "const command = $input.first().json.body.command;\nconst output = {\n  text: command\n};\n\nreturn [{ json: output }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        820,
+        -40
+      ],
+      "id": "1dea2857-6871-443c-9b11-b7f98945cfd6",
+      "name": "Code1"
+    }
+  ],
+  "pinData": {
+    "Webhook": [
+      {
+        "json": {
+          "headers": {
+            "host": "localhost:5678",
+            "connection": "keep-alive",
+            "content-length": "29",
+            "sec-ch-ua-platform": "\"Windows\"",
+            "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36",
+            "sec-ch-ua": "\"Not)A;Brand\";v=\"8\", \"Chromium\";v=\"138\", \"Brave\";v=\"138\"",
+            "content-type": "application/json",
+            "sec-ch-ua-mobile": "?0",
+            "accept": "*/*",
+            "sec-gpc": "1",
+            "accept-language": "en-US,en;q=0.7",
+            "origin": "http://localhost:8080",
+            "sec-fetch-site": "same-site",
+            "sec-fetch-mode": "cors",
+            "sec-fetch-dest": "empty",
+            "referer": "http://localhost:8080/",
+            "accept-encoding": "gzip, deflate, br, zstd"
+          },
+          "params": {},
+          "query": {},
+          "body": {
+            "command": "drive in square"
+          },
+          "webhookUrl": "http://localhost:5678/webhook/car-voice-command",
+          "executionMode": "production"
+        }
+      }
+    ]
+  },
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain": {
+      "main": [
+        [
+          {
+            "node": "Code2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request1": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request2": {
+      "main": [
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request3": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code2": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Code1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code1": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "2b620890-7001-42a8-b877-8e3add3fc5b7",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "38f857b480b3d801ee2efb69f67a694575df397afa287ba77f2bd8c95f23666e"
+  },
+  "id": "FYRzWeKOrqvReCKJ",
+  "tags": []
+}

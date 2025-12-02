@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <title>Voice & Text Controller</title>
+    <style>
+        body {
+            font-family: system-ui, sans-serif;
+            display: grid;
+            place-content: center;
+            height: 100vh;
+            text-align: center;
+            background: #2c3e50;
+            color: white;
+            margin: 0;
+        }
+        .container {
+            width: 90vw;
+            max-width: 500px;
+        }
+        h1 {
+            margin-bottom: 30px;
+        }
+        .voice-controls {
+            margin-bottom: 30px;
+        }
+        .voice-controls button {
+            font-size: 1.5rem;
+            padding: 20px 40px;
+            border-radius: 50px;
+            border: none;
+            cursor: pointer;
+            background: #3498db;
+            color: white;
+            transition: all 0.2s ease;
+        }
+        .voice-controls button:hover {
+            transform: scale(1.05);
+        }
+        .voice-controls button:disabled {
+            background: #95a5a6;
+            cursor: not-allowed;
+        }
+        #status {
+            margin-top: 15px;
+            font-size: 1.2rem;
+            height: 30px;
+            color: #ecf0f1;
+        }
+        #transcript {
+            margin-top: 10px;
+            font-style: italic;
+            color: #bdc3c7;
+            min-height: 20px;
+        }
+        .or-divider {
+            margin: 20px 0;
+            font-weight: bold;
+            color: #7f8c8d;
+        }
+        .text-controls textarea {
+            width: 100%;
+            box-sizing: border-box;
+            height: 60px;
+            font-family: monospace;
+            font-size: 1rem;
+            padding: 10px;
+            border-radius: 5px;
+            border: 1px solid #7f8c8d;
+            margin-bottom: 10px;
+        }
+        .text-controls button {
+            width: 100%;
+            padding: 15px;
+            font-size: 1.2rem;
+            background-color: #27ae60;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+        .text-controls button:disabled {
+            background-color: #95a5a6;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Car Controller</h1>
+
+        <div class="voice-controls">
+            <button id="record-btn">🎤 Start Recording</button>
+            <div id="status">Press the button to start voice recording.</div>
+            <div id="transcript"></div>
+        </div>
+
+        <div class="or-divider">OR</div>
+
+        <div class="text-controls">
+            <textarea id="text-command-input" placeholder="Type command here... e.g., drive in a square"></textarea>
+            <button id="send-text-btn">Send Text Command</button>
+        </div>
+    </div>
+
+<script>
+    const recordBtn = document.getElementById('record-btn');
+    const statusDiv = document.getElementById('status');
+    const transcriptDiv = document.getElementById('transcript');
+    const textInput = document.getElementById('text-command-input');
+    const sendTextBtn = document.getElementById('send-text-btn');
+
+    const n8nWebhookUrl = 'http://localhost:5678/webhook/car-voice-command';
+    //const n8nWebhookUrl = 'http://localhost:5678/webhook-test/car-voice-command';
+    let mediaRecorder;
+    let audioChunks = [];
+    let isRecording = false;
+
+    recordBtn.addEventListener('click', async () => {
+        if (isRecording) {
+            // Stop recording
+            mediaRecorder.stop();
+            recordBtn.disabled = true; // disable until upload finishes
+            statusDiv.textContent = 'Processing audio...';
+        } else {
+            // Start recording
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                statusDiv.textContent = 'Microphone access is not supported in this browser.';
+                return;
+            }
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                mediaRecorder = new MediaRecorder(stream);
+                audioChunks = [];
+
+                mediaRecorder.ondataavailable = event => {
+                    if (event.data.size > 0) {
+                        audioChunks.push(event.data);
+                    }
+                };
+
+                mediaRecorder.onstop = async () => {
+                    const audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
+                    transcriptDiv.textContent = `Recorded audio: ${(audioBlob.size / 1024).toFixed(2)} KB`;
+
+                    // Prepare form data
+                    const formData = new FormData();
+                    formData.append('audio', audioBlob, 'command.webm');
+
+                    try {
+                        statusDiv.textContent = 'Sending audio to n8n...';
+                        const response = await fetch(n8nWebhookUrl, {
+                            method: 'POST',
+                            body: formData,
+                        });
+                        if (!response.ok) throw new Error('Failed to send audio');
+                        statusDiv.textContent = 'Audio sent successfully!';
+                    } catch (error) {
+                        statusDiv.textContent = 'Error sending audio to n8n.';
+                        console.error(error);
+                    } finally {
+                        recordBtn.disabled = false;
+                        recordBtn.textContent = '🎤 Start Recording';
+                        isRecording = false;
+                    }
+                };
+
+                mediaRecorder.start();
+                isRecording = true;
+                recordBtn.textContent = '⏹️ Stop Recording';
+                statusDiv.textContent = 'Recording... Speak now.';
+                transcriptDiv.textContent = '';
+            } catch (err) {
+                statusDiv.textContent = 'Error accessing microphone: ' + err.message;
+            }
+        }
+    });
+
+    // Text input logic (unchanged)
+    async function sendCommandToN8n(commandText) {
+        if (!commandText) {
+            alert("Please provide a command.");
+            return;
+        }
+        recordBtn.disabled = true;
+        sendTextBtn.disabled = true;
+        statusDiv.textContent = 'Sending to n8n...';
+        transcriptDiv.textContent = `Command: "${commandText}"`;
+
+        try {
+            const response = await fetch(n8nWebhookUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ command: commandText }),
+            });
+            if (!response.ok) throw new Error("n8n workflow returned an error.");
+            statusDiv.textContent = 'Command sent successfully!';
+            textInput.value = '';
+        } catch (error) {
+            statusDiv.textContent = 'Error: Could not send command to n8n.';
+            console.error(error);
+        } finally {
+            recordBtn.disabled = false;
+            sendTextBtn.disabled = false;
+        }
+    }
+
+    sendTextBtn.addEventListener('click', () => {
+        sendCommandToN8n(textInput.value);
+    });
+</script>
+</body>
+</html>

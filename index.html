@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Advanced Car Simulator V7 (Stable)</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="playground-viewport">
+        <div id="playground">
+            <svg id="trail-svg">
+                <polyline id="trail-line" points="" />
+            </svg>
+            <div id="car">
+                <div class="car-body"></div>
+                <div class="wheel wheel-left"></div>
+                <div class="wheel wheel-right"></div>
+            </div>
+        </div>
+        <button id="toggle-terminal-btn">☰</button>
+    </div>
+
+    <div id="terminal-panel">
+        <h2>Terminal</h2>
+        <div id="terminal"></div>
+    </div>
+
+    <div class="main-controls-panel">
+        <div class="control-section">
+            <h2>Controls</h2>
+            <div class="manual-controls">
+                <button class="control-btn" id="forward-btn">▲</button>
+                <button class="control-btn" id="left-btn">◄</button>
+                <button class="control-btn" id="stop-btn">■</button>
+                <button class="control-btn" id="right-btn">►</button>
+                <button class="control-btn" id="backward-btn">▼</button>
+            </div>
+            <div class="utility-controls">
+    <!-- Top Row -->
+    <div class="control-row">
+        <button id="recenter-btn">Recenter Now</button>
+        <button id="calibrate-pivot-btn" title="Measure 360° pivot time">Calibrate Pivot</button>
+        <button id="calibrate-arc-btn" title="Measure 360° arc circle time">Calibrate Arc</button>
+    </div>
+    <!-- Bottom Row -->
+    <div class="control-row">
+        <div class="keyboard-toggle-container">
+            <span>Keyboard</span>
+            <label class="switch">
+                <input type="checkbox" id="keyboard-toggle">
+                <span class="slider round"></span>
+            </label>
+        </div>
+        <div class="zoom-controls">
+            <button id="zoom-in-btn">+</button>
+            <button id="zoom-out-btn">-</button>
+        </div>
+    </div>
+</div>
+
+        </div>
+        <div class="control-section">
+            <h2>Arduino IDE</h2>
+            <textarea id="code-editor" placeholder="Enter Arduino code..."></textarea>
+            <div class="code-buttons">
+                <button id="run-code-btn">Run Code</button>
+                <button id="reset-sim-btn">Reset</button>
+            </div>
+        </div>
+        <div class="control-section">
+            <h2>Pin State</h2>
+            <div id="pin-states-container"></div>
+        </div>
+    </div>
+    <script src="script.js"></script>
+</body>
+</html>
